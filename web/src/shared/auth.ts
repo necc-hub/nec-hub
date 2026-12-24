@@ -54,7 +54,46 @@ export function getLastLogin(): LastLogin | null {
   }
 }
 
+
+/** 官网 SSO 回跳：?next=<官网地址> 存 sessionStorage（OAuth 往返丢 query），登录完成后换一次性码回跳 */
+const SSO_RETURN_KEY = 'nec_sso_return'
+
+function captureSsoReturn() {
+  try {
+    const next = new URLSearchParams(location.search).get('next')
+    if (!next) return
+    const url = new URL(next)
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return
+    sessionStorage.setItem(SSO_RETURN_KEY, url.toString())
+    history.replaceState(null, '', location.pathname + location.hash)
+  } catch { /* ignore invalid next */ }
+}
+
+async function completeSsoReturn(): Promise<boolean> {
+  let next: string | null = null
+  try { next = sessionStorage.getItem(SSO_RETURN_KEY) } catch { /* ignore */ }
+  if (!next) return false
+  try {
+    const resp = await fetch('/api/sso/handoff', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ next }),
+    })
+    const data = await resp.json()
+    if (!resp.ok || !data.code) throw new Error(data.error || ('HTTP ' + resp.status))
+    sessionStorage.removeItem(SSO_RETURN_KEY)
+    const target = new URL(next)
+    target.searchParams.set('team_session', data.code)
+    location.href = target.toString()
+    return true
+  } catch {
+    try { sessionStorage.removeItem(SSO_RETURN_KEY) } catch { /* ignore */ }
+    return false
+  }
+}
+
 export async function bootAuth() {
+  captureSsoReturn()
   try { auth.config = await (await fetch('/api/config')).json() } catch { /* ignore */ }
   const params = new URLSearchParams(location.search)
   const code = params.get('code')
@@ -97,6 +136,7 @@ export async function bootAuth() {
   auth.phase = 'ready'
   auth.tick++
   maybeAutoLogin()
+  if (auth.me.authenticated) await completeSsoReturn()
 }
 
 /** 老用户无感重登：会话过期但有"上次登录"记录时自动走一次飞书 OAuth（已授权用户被飞书秒放回）。

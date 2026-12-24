@@ -29,6 +29,7 @@ export const KV_PREFIXES = {
 export const KV_KEYS = {
   session: (sid: string) => `${KV_PREFIXES.session}${sid}`,
   oauthState: (state: string) => `oauth:state:${state}`,
+  ssoCode: (code: string) => `sso:code:${code}`,
   feishuUserToken: (openId: string) => `feishu:user_token:${openId}`,
   feishuAppAccessToken: "feishu:app_access_token",
   feishuTenantAccessToken: "feishu:tenant_access_token",

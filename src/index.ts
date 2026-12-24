@@ -58,6 +58,7 @@
 
 import { handleFeishuAuth } from "./auth/feishu-auth";
 import { handleLogout, handleLogoutAll, handleWhoami } from "./auth/handlers";
+import { handleSsoExchange, handleSsoHandoff } from "./auth/sso";
 import { handlePasswordLogin } from "./auth/password";
 import { buildDashboard } from "./dashboard";
 import { buildDocs } from "./docs";
@@ -95,6 +96,12 @@ export default {
       }
       if (url.pathname === "/api/auth/logout-all") {
         return await handleLogoutAll(request, env, ctx);
+      }
+      if (url.pathname === "/api/sso/handoff") {
+        return await handleSsoHandoff(request, env, ctx);
+      }
+      if (url.pathname === "/api/sso/exchange") {
+        return await handleSsoExchange(request, env);
       }
       if (url.pathname === "/api/whoami") {
         return await handleWhoami(request, env, ctx);

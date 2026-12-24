@@ -3,22 +3,29 @@
  */
 
 import { json } from "../shared/http";
+import { hubCorsHeaders, withHubCors } from "../shared/cors";
 import { destroySession, resolveSession, revokeUserSessions, sessionCookie } from "../shared/session";
 import { resolveUserRole } from "./role";
 
 export async function handleWhoami(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: hubCorsHeaders(request) });
+  }
   const s = await resolveSession(env, request, ctx);
-  if (!s) return json({ authenticated: false, user: null });
+  if (!s) return withHubCors(request, json({ authenticated: false, user: null }));
   const role = await resolveUserRole(env, s.user, ctx);
-  return json({ authenticated: true, user: { ...s.user, ...role } });
+  return withHubCors(request, json({ authenticated: true, user: { ...s.user, ...role } }));
 }
 
 export async function handleLogout(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
-  if (request.method !== "POST") return json({ error: "method not allowed" }, 405);
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: hubCorsHeaders(request) });
+  }
+  if (request.method !== "POST") return withHubCors(request, json({ error: "method not allowed" }, 405));
   await destroySession(env, request, ctx);
   const res = json({ ok: true });
   res.headers.set("set-cookie", sessionCookie("", 0));
-  return res;
+  return withHubCors(request, res);
 }
 
 /** 退出所有设备：删除当前用户名下全部会话 key，并清除本机 Cookie */
